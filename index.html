@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>六根迷宮 - 六度波羅蜜尋蹤</title>
+    <style>
+        :root {
+            --primary-color: #5C6B73; 
+            --accent-color: #D3A25D; 
+            --bg-color: #FAF8F5; 
+            --text-color: #333333;
+            --card-bg: #FFFFFF;
+            --success-color: #4A7C59; 
+            --light-success: #EBF5EE;
+            
+            /* 文字矩陣色彩 */
+            --tile-default-bg: #F5F3EE;
+            --tile-selected-bg: #E3D9C6;
+            --tile-found-bg: #FFF3D6;
+            --tile-found-border: #D3A25D;
+            --tile-found-text: #8C6221;
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 550px;
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.05);
+            padding: 25px;
+            border-top: 8px solid var(--primary-color);
+            box-sizing: border-box;
+        }
+
+        .header-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            font-size: 0.85rem;
+            color: #777;
+            border-bottom: 1px solid #EEE;
+            padding-bottom: 8px;
+        }
+
+        .precept-badge {
+            display: inline-block;
+            background-color: #EAECE9;
+            color: var(--primary-color);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .story-section {
+            font-size: 1rem;
+            line-height: 1.8;
+            margin-bottom: 15px;
+            white-space: pre-line;
+        }
+
+        /* --- 六度收集清單 --- */
+        .words-checklist {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+            background-color: #F9F9F9;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #EAEAEA;
+        }
+
+        .word-item {
+            font-size: 0.9rem;
+            color: #888;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .word-item.found {
+            color: var(--tile-found-text);
+            font-weight: bold;
+        }
+
+        .check-icon {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 1px solid #CCC;
+            text-align: center;
+            line-height: 16px;
+            font-size: 0.7rem;
+        }
+
+        .word-item.found .check-icon {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+            color: white;
+        }
+
+        /* --- 文字矩陣 (6x6) --- */
+        .grid-container {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+        }
+
+        .word-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px;
+            width: 100%;
+            max-width: 360px;
+        }
+
+        .char-tile {
+            aspect-ratio: 1;
+            background-color: var(--tile-default-bg);
+            border: 1px solid #E2DCD3;
+            border-radius: 8px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: #444;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 手機觸控放大微效果 */
+        .char-tile:active {
+            transform: scale(0.95);
+        }
+
+        /* 選取中狀態 */
+        .char-tile.selected {
+            background-color: var(--tile-selected-bg);
+            border-color: #B5A68F;
+            color: #333;
+        }
+
+        /* 已尋獲詞彙狀態 */
+        .char-tile.found {
+            background-color: var(--tile-found-bg);
+            border-color: var(--tile-found-border);
+            color: var(--tile-found-text);
+            box-shadow: 0 0 8px rgba(211, 162, 93, 0.2);
+            animation: pulse 0.3s ease;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+
+        /* --- 成功解鎖區 --- */
+        .unlock-area {
+            display: none;
+            background-color: var(--light-success);
+            border-left: 5px solid var(--success-color);
+            color: #2D5136;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 25px;
+            animation: fadeIn 0.5s ease;
+            line-height: 1.6;
+        }
+
+        .action-btn {
+            width: 100%;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 1.05rem;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: background 0.2s;
+            font-weight: bold;
+        }
+
+        .action-btn.disabled {
+            background-color: #CCCCCC;
+            cursor: not-allowed;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="header-info">
+        <span>六根迷宮與十大願鑰匙</span>
+        <span>第八站：智慧尋蹤</span>
+    </div>
+
+    <div class="precept-badge">六度波羅蜜</div>
+    
+    <div class="story-section">
+        蓮花童子遞給馬花妹一張寫滿經文字句的古老卷軸：
+        「紅塵俗世雖然喧囂雜亂，但只要依循大乘菩薩的修行方法，就能於喧鬧中證得解脫。
+        
+        請在下方的漢字矩陣中，依序找出修行的六個法門（六度）：
+        <b>「布施、持戒、忍辱、精進、禪定、般若」</b>。
+        
+        <b>操作說明：</b>連續點選某個詞彙的兩個字（不限方向），即可將其喚醒！
+    </div>
+
+    <!-- 六度收集清單 -->
+    <div class="words-checklist">
+        <div class="word-item" id="chk-布施"><span class="check-icon"></span>布施</div>
+        <div class="word-item" id="chk-持戒"><span class="check-icon"></span>持戒</div>
+        <div class="word-item" id="chk-忍辱"><span class="check-icon"></span>忍辱</div>
+        <div class="word-item" id="chk-精進"><span class="check-icon"></span>精進</div>
+        <div class="word-item" id="chk-禪定"><span class="check-icon"></span>禪定</div>
+        <div class="word-item" id="chk-般若"><span class="check-icon"></span>般若</div>
+    </div>
+
+    <!-- 文字矩陣區 -->
+    <div class="grid-container">
+        <div class="word-grid" id="wordGrid">
+            <!-- 由 JavaScript 動態生成 36 格 -->
+        </div>
+    </div>
+
+    <!-- 成功通關提示 -->
+    <div class="unlock-area" id="unlockArea">
+        <b>🌸 六度具足，智慧花開：</b><br>
+        「布施度慳貪、持戒度毀犯、忍辱度瞋恚、精進度懈怠、禪定度散亂、般若度愚痴。」
+        你在繁複的塵世干擾中，用定力與慧眼逐一尋獲了這六艘度人渡己的般若法船。
+        
+        恭喜你獲得第八把願力鑰匙：<b>波羅蜜多智慧鑰匙</b>！
+    </div>
+
+    <button class="action-btn disabled" id="nextBtn" disabled onclick="nextStep()">請先找齊六度法門</button>
+</div>
+
+<script>
+    // 6x6 漢字矩陣（精心編排，放入六度，並用佛學常用字作為干擾字）
+    // 我們將六度藏在矩陣中不同的位置：
+    // [布, 施] -> 第一排 (0, 1) 水平
+    // [持, 戒] -> 第三排 (13, 14) 水平
+    // [忍, 辱] -> 第五排 (26, 27) 水平
+    // [精, 進] -> 第一直欄 (6, 12) 垂直
+    // [禪, 定] -> 第六直欄 (11, 17) 垂直
+    // [般, 若] -> 第六排 (34, 35) 水平
+    const gridData = [
+        "布", "施", "心", "法", "妙", "空",
+        "精", "覺", "空", "性", "真", "禪",
+        "進", "持", "戒", "如", "實", "定",
+        "悟", "幻", "空", "生", "滅", "無",
+        "忍", "辱", "相", "識", "界", "行",
+        "塵", "識", "歸", "零", "般", "若"
+    ];
+
+    // 對應詞彙在 grid 裡的索引組合（不分順序）
+    const targetWords = {
+        "布施": [0, 1],
+        "精進": [6, 12],
+        "持戒": [13, 14],
+        "禪定": [11, 17],
+        "忍辱": [24, 25],
+        "般若": [34, 35]
+    };
+
+    let selectedTiles = []; // 存取當前玩家點選的格子索引
+    let foundWords = [];    // 存取已找到的詞彙名稱
+    let gameActive = true;
+
+    function renderGrid() {
+        const grid = document.getElementById('wordGrid');
+        grid.innerHTML = '';
+
+        for (let i = 0; i < 36; i++) {
+            const tile = document.createElement('div');
+            tile.className = 'char-tile';
+            tile.innerText = gridData[i];
+            tile.setAttribute('data-index', i);
+
+            // 檢查是否屬於已經找到的詞彙
+            let isFound = false;
+            for (let word of foundWords) {
+                if (targetWords[word].includes(i)) {
+                    isFound = true;
+                    break;
+                }
+            }
+
+            if (isFound) {
+                tile.classList.add('found');
+            } else if (selectedTiles.includes(i)) {
+                tile.classList.add('selected');
+            }
+
+            // 綁定手機點擊事件
+            if (!isFound && gameActive) {
+                tile.onclick = () => selectTile(i);
+            }
+
+            grid.appendChild(tile);
+        }
+    }
+
+    function selectTile(index) {
+        // 如果已經選過了，再次點擊就取消選取
+        if (selectedTiles.includes(index)) {
+            selectedTiles = selectedTiles.filter(i => i !== index);
+            renderGrid();
+            return;
+        }
+
+        selectedTiles.push(index);
+
+        // 當選了兩個字，進行比對
+        if (selectedTiles.length === 2) {
+            checkSelectedMatch();
+        } else {
+            renderGrid();
+        }
+    }
+
+    function checkSelectedMatch() {
+        const [first, second] = selectedTiles;
+        let matchWord = null;
+
+        // 比對是否符合任何一個目標詞彙
+        for (let word in targetWords) {
+            const indices = targetWords[word];
+            if ((indices[0] === first && indices[1] === second) || 
+                (indices[0] === second && indices[1] === first)) {
+                matchWord = word;
+                break;
+            }
+        }
+
+        if (matchWord) {
+            // 成功配對
+            foundWords.push(matchWord);
+            document.getElementById(`chk-${matchWord}`).classList.add('found');
+            selectedTiles = []; // 清空選取
+            
+            renderGrid();
+
+            // 判定是否通關
+            if (foundWords.length === 6) {
+                gameActive = false;
+                showSuccess();
+            }
+        } else {
+            // 沒配對成功，閃爍一下後清空選取
+            renderGrid();
+            setTimeout(() => {
+                selectedTiles = [];
+                renderGrid();
+            }, 400);
+        }
+    }
+
+    function showSuccess() {
+        document.getElementById('unlockArea').style.display = 'block';
+        const nextBtn = document.getElementById('nextBtn');
+        nextBtn.classList.remove('disabled');
+        nextBtn.removeAttribute('disabled');
+        nextBtn.innerText = "取得「波羅蜜多智慧鑰匙」，前往下一站";
+    }
+
+    function nextStep() {
+        alert("恭喜通關！六度具足，般若花開。你成功解鎖了第八把願力鑰匙！");
+    }
+
+    // 啟動初始化
+    renderGrid();
+</script>
+
+</body>
+</html>
